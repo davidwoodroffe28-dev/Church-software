@@ -143,14 +143,20 @@ function createOutputWindow(config: OutputConfig, target: Electron.Display | 'wi
   // reads the rendered frames straight off webContents. A visible window here is only needed for
   // the OBS/vMix Window Capture workflow, which has to find an actual on-screen window to grab.
   const hidden = config.role === 'stream' && !display && !!config.ndiEnabled;
+  // A window pinned to a display is a projector/stage feed, so it covers that screen edge to edge.
+  // Dev keeps it framed and windowed by default so a single-monitor dev machine isn't taken over
+  // by it; SANCTUARY_FULLSCREEN_OUTPUTS=1 opts back in for testing the real projector behaviour.
+  const wantsFullScreen = !!display && (!isDev || process.env.SANCTUARY_FULLSCREEN_OUTPUTS === '1');
 
   const win = new BrowserWindow({
-    x: display ? display.bounds.x + 40 : undefined,
-    y: display ? display.bounds.y + 40 : undefined,
+    // Exactly the target display's bounds, with no inset — the old +40 offset pushed the window
+    // off the bottom-right of the screen it was meant to fill, which is what showed through as a
+    // "windowed" audience output whenever the fullscreen flag below didn't take effect.
+    x: display ? display.bounds.x : undefined,
+    y: display ? display.bounds.y : undefined,
     width: display ? display.bounds.width : 960,
     height: display ? display.bounds.height : 540,
-    fullscreen: !!display && !isDev,
-    frame: !display || isDev,
+    frame: !wantsFullScreen,
     show: !hidden,
     skipTaskbar: hidden,
     autoHideMenuBar: true,
@@ -172,6 +178,21 @@ function createOutputWindow(config: OutputConfig, target: Electron.Display | 'wi
       webSecurity: !isDev,
     },
   });
+
+  if (wantsFullScreen && display) {
+    // Windows doesn't reliably honour `fullscreen: true` passed to the BrowserWindow constructor
+    // when the window is also being positioned onto another display: it lands windowed, or
+    // fullscreens the primary screen instead. Re-asserting the bounds and then the flag on the
+    // live window is the order that actually sticks, and doing it again once the page is ready
+    // covers the case where Chromium resizes the window back during its first layout.
+    const goFullScreen = () => {
+      if (win.isDestroyed() || win.isFullScreen()) return;
+      win.setBounds(display.bounds);
+      win.setFullScreen(true);
+    };
+    goFullScreen();
+    win.once('ready-to-show', goFullScreen);
+  }
 
   const query = `?role=${config.role}&outputId=${encodeURIComponent(config.id)}&chroma=${encodeURIComponent(config.chromaKey)}`;
   loadRendererPage(win, 'output', query);
