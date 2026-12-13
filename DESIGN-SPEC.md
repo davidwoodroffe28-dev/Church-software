@@ -169,8 +169,11 @@ place to manage that content ahead of it:
 - **Slides** — imported PowerPoint library as 16:9 thumbnail tiles (real rendered first slides,
   not icons); click to add the whole presentation to the service — page-by-page navigation then
   happens the same way any other multi-slide item does, via the Preview/Live transport.
-- **Themes** — flat list; click a row (or **+ New theme**) opens the Theme editor modal: large
-  16:9 preview alongside font, size, color, alignment, effects, and background controls.
+- **Themes** — flat list. Click a row to apply it live over whatever song/scripture/lower-third is
+  on air — same independent-of-the-schedule mechanism as Media's **BG** button, but for the whole
+  look (font/size/color/alignment/background), not just the backdrop; click again to clear it. The
+  pencil icon (or **+ New theme**) opens the Theme editor modal instead: large 16:9 preview
+  alongside font, size, color, alignment, effects, and background controls.
 
 ### Toolbar-launched panels
 

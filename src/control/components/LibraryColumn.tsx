@@ -22,6 +22,14 @@ function TrashIcon() {
   );
 }
 
+function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M17 3a2.83 2.83 0 0 1 4 4L7 21l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
 type Filter = 'songs' | 'scripture' | 'media' | 'slides' | 'themes';
 
 const FILTERS: { id: Filter; label: string; color: string }[] = [
@@ -480,6 +488,9 @@ function ThemesFilter({ query }: { query: string }) {
   const library = useStore((s) => s.library);
   const upsertTemplate = useStore((s) => s.upsertTemplate);
   const deleteTemplate = useStore((s) => s.deleteTemplate);
+  const templateOverride = useStore((s) => s.templateOverride);
+  const setTemplateOverride = useStore((s) => s.setTemplateOverride);
+  const clearTemplateOverride = useStore((s) => s.clearTemplateOverride);
   const [editing, setEditing] = useState<Template | null>(null);
 
   const templates = (library?.templates ?? []).filter((t) => t.name.toLowerCase().includes(query.toLowerCase()));
@@ -489,18 +500,32 @@ function ThemesFilter({ query }: { query: string }) {
       <div className="import-row">
         <button onClick={() => setEditing(newTemplate(`Theme ${(library?.templates.length ?? 0) + 1}`))}>+ New theme</button>
       </div>
-      {templates.map((t) => (
-        <div key={t.id} className="library-row" onClick={() => setEditing(t)}>
-          <span className="type-stripe" style={{ background: t.background.type === 'color' ? t.background.value : 'var(--type-slides)' }} />
-          <div className="library-row-body">
-            <div className="library-row-title">{t.name}</div>
-            <div className="mono library-row-meta">{t.lowerThird ? 'LOWER THIRD' : t.textAlign.toUpperCase()}</div>
+      <div className="hint">Click a theme to apply it live over whatever's on air; click again to clear it. Use the pencil to edit its look.</div>
+      {templates.map((t) => {
+        const isApplied = templateOverride?.id === t.id;
+        return (
+          <div
+            key={t.id}
+            className={'library-row' + (isApplied ? ' songs-row-active' : '')}
+            onClick={() => (isApplied ? clearTemplateOverride() : setTemplateOverride(t))}
+          >
+            <span className="type-stripe" style={{ background: t.background.type === 'color' ? t.background.value : 'var(--type-slides)' }} />
+            <div className="library-row-body">
+              <div className="library-row-title">{t.name}</div>
+              <div className="mono library-row-meta">
+                {isApplied ? 'APPLIED · ' : ''}
+                {t.lowerThird ? 'LOWER THIRD' : t.textAlign.toUpperCase()}
+              </div>
+            </div>
+            <button className="row-icon-btn" onClick={(e) => { e.stopPropagation(); setEditing(t); }} title="Edit">
+              <PencilIcon />
+            </button>
+            <button className="row-icon-btn" onClick={(e) => { e.stopPropagation(); deleteTemplate(t.id); }} title="Delete">
+              <TrashIcon />
+            </button>
           </div>
-          <button className="row-icon-btn" onClick={(e) => { e.stopPropagation(); deleteTemplate(t.id); }} title="Delete">
-            <TrashIcon />
-          </button>
-        </div>
-      ))}
+        );
+      })}
       {editing && (
         <ThemeEditor
           theme={editing}

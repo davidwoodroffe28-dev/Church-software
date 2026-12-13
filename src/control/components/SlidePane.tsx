@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PlaylistItem } from '@shared/types';
 import { useStore } from '../store';
-import { applyBackgroundOverride, buildLiveSlide, getSubSlideCount } from '../slideBuilder';
+import { applyBackgroundOverride, applyTemplateOverride, buildLiveSlide, getSubSlideCount } from '../slideBuilder';
 import { SlideView } from '../../shared-ui/SlideView';
 
 interface Props {
@@ -45,14 +45,16 @@ export function SlidePane({
 }: Props) {
   const library = useStore((s) => s.library);
   const backgroundOverride = useStore((s) => s.backgroundOverride);
+  const templateOverride = useStore((s) => s.templateOverride);
   if (!library) return null;
 
   const subCount = item ? getSubSlideCount(item, library) : 0;
-  // A background applied from the Backgrounds tab persists across whatever's staged/live, so the
-  // monitor here needs to reflect it too — otherwise Preview/Live would show the item's own theme
-  // background even though the actual output has the override layered on top.
+  // A background or theme applied from the Library panel's Media/Themes tabs persists across
+  // whatever's staged/live, so the monitor here needs to reflect it too — otherwise Preview/Live
+  // would show the item's own theme/background even though the actual output has the override
+  // layered on top.
   const activeSlide = item
-    ? applyBackgroundOverride(buildLiveSlide(item, activeSubIndex, library), backgroundOverride)
+    ? applyBackgroundOverride(applyTemplateOverride(buildLiveSlide(item, activeSubIndex, library), templateOverride), backgroundOverride)
     : { kind: 'blank' as const };
   const rows = item
     ? Array.from({ length: subCount }, (_, idx) => ({ idx, slide: buildLiveSlide(item, idx, library) }))

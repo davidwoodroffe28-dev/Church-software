@@ -15,7 +15,7 @@ import type {
   Template,
 } from '@shared/types';
 import type { OutputStatus, RemoteStatus } from '@shared/api';
-import { applyBackgroundOverride, buildLiveSlide, getNextSlide, getSubSlideCount } from './slideBuilder';
+import { applyBackgroundOverride, applyTemplateOverride, buildLiveSlide, getNextSlide, getSubSlideCount } from './slideBuilder';
 
 interface Selection {
   itemId: string | null;
@@ -44,6 +44,10 @@ interface AppState {
   preServiceLoop: { active: boolean; intervalSec: number };
   countdown: { durationSec: number; remainingSec: number; running: boolean; endAt: number | null; showOnProgram: boolean };
   backgroundOverride: Background | null;
+  /** Independent theme layer (Library panel's Themes tab) — applies a whole theme's look (font,
+   *  size, color, alignment, effects, background) to whatever song/verse/lower-third is live,
+   *  without that item needing its own theme assigned first. Same mechanism as backgroundOverride. */
+  templateOverride: Template | null;
   /** Live screen's "Logo" toggle — shows library.logoMediaId full-screen on Program instead of
    *  whatever's live, until dismissed (explicitly, or automatically by advancing/going live). */
   logoActive: boolean;
@@ -141,6 +145,10 @@ interface AppState {
   setBackgroundOverride: (bg: Background | null) => void;
   clearBackgroundOverride: () => void;
 
+  // Independent theme layer (Library panel's Themes tab)
+  setTemplateOverride: (template: Template | null) => void;
+  clearTemplateOverride: () => void;
+
   // Live screen "Logo" toggle
   toggleLogo: () => void;
   setLogoMedia: (mediaId: string | null) => Promise<void>;
@@ -184,8 +192,10 @@ export function computeCurrentAndNext(get: () => AppState): { current: LiveSlide
   const rawCurrent = item ? buildLiveSlide(item, state.liveSubIndex, library) : { kind: 'blank' as const };
   const rawNext = getNextSlide(playlist, state.liveItemId, state.liveSubIndex, library);
   return {
-    current: applyBackgroundOverride(rawCurrent, state.backgroundOverride),
-    next: rawNext ? applyBackgroundOverride(rawNext, state.backgroundOverride) : undefined,
+    current: applyBackgroundOverride(applyTemplateOverride(rawCurrent, state.templateOverride), state.backgroundOverride),
+    next: rawNext
+      ? applyBackgroundOverride(applyTemplateOverride(rawNext, state.templateOverride), state.backgroundOverride)
+      : undefined,
   };
 }
 
@@ -318,6 +328,7 @@ export const useStore = create<AppState>((set, get) => ({
   preServiceLoop: { active: false, intervalSec: 8 },
   countdown: { durationSec: 300, remainingSec: 300, running: false, endAt: null, showOnProgram: false },
   backgroundOverride: null,
+  templateOverride: null,
   logoActive: false,
   streamPreviewOpen: false,
 
@@ -864,6 +875,16 @@ export const useStore = create<AppState>((set, get) => ({
 
   clearBackgroundOverride: () => {
     set({ backgroundOverride: null });
+    sendProgramState(get);
+  },
+
+  setTemplateOverride: (template) => {
+    set({ templateOverride: template });
+    sendProgramState(get);
+  },
+
+  clearTemplateOverride: () => {
+    set({ templateOverride: null });
     sendProgramState(get);
   },
 

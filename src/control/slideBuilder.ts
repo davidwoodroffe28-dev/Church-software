@@ -143,3 +143,13 @@ export function applyBackgroundOverride(slide: LiveSlide, override: Background |
   }
   return { ...slide, background: override };
 }
+
+/** Layers the operator's directly-picked theme (Library panel's Themes tab) over a text-kind
+ *  slide's own template — same independent-of-the-schedule mechanism as applyBackgroundOverride,
+ *  but for the whole look (font/size/color/alignment/effects), not just the backdrop. Applied
+ *  before applyBackgroundOverride so a separately-applied background still wins if both are set. */
+export function applyTemplateOverride(slide: LiveSlide, override: Template | null): LiveSlide {
+  if (!override) return slide;
+  if (slide.kind !== 'song' && slide.kind !== 'verse' && slide.kind !== 'lowerThird') return slide;
+  return { ...slide, template: override, background: override.background };
+}
