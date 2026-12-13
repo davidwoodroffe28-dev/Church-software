@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sanctuary — Output</title>
+    <style>
+      /* Unlike index.html (control window), this page has no shared stylesheet to reset the
+         browser's default 8px body margin — left in place, it pushes OutputApp's 100vw/100vh
+         content just past the window edges, showing up as thin scrollbars on a real projector. */
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
