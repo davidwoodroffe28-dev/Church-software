@@ -14,8 +14,8 @@ const ROLE_HELP: Record<OutputConfig['role'], string> = {
     'A chroma-key lower-thirds overlay for a hardware switcher (HDMI) or OBS/vMix Window Capture — or enable NDI below to send it over the network instead, no capture card or window capture needed.',
 };
 
-export function SettingsScreen() {
-  const [category, setCategory] = useState<Category>('outputs');
+export function SettingsScreen({ initialCategory = 'outputs' }: { initialCategory?: Category }) {
+  const [category, setCategory] = useState<Category>(initialCategory);
 
   return (
     <div className="settings-screen">

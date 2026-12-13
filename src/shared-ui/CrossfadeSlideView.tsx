@@ -22,8 +22,8 @@ interface Layer {
 
 /** Drop-in replacement for SlideView on audience/stage-facing outputs: crossfades between slides
  *  instead of the hard cut a plain prop change gives you, matching the visual polish operators
- *  expect from ProPresenter/EasyWorship. Only for actual outputs — in-app monitors (SlidePane,
- *  BackgroundsScreen preview) should keep updating instantly since that's operator feedback, not
+ *  expect from ProPresenter/EasyWorship. Only for actual outputs — in-app monitors (SlidePane, the
+ *  Library panel's Media tab) should keep updating instantly since that's operator feedback, not
  *  something the room sees. */
 export function CrossfadeSlideView({ slide, mode, chromaKey, textVisible, backgroundVisible }: Props) {
   const [base, setBase] = useState<Layer>(() => ({ id: 0, slide }));

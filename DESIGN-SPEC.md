@@ -10,8 +10,11 @@ who were handed the laptop ten minutes before the service starts.
 1. **Nothing live happens by accident.** Preview is where you stage; Live is where the
    congregation sees it. Only one control ever crosses that line, and it is labelled
    "Send to Live →".
-2. **Everything visible on one page.** Labelled tab buttons in a single top row — no icon
-   rail, no nested menus, no hidden drawers. A volunteer should never hunt.
+2. **Everything visible on one page.** Every destination is a labelled button one click away —
+   in the toolbar, or in the Library panel's row of tabs — never buried in a nested menu or a
+   hidden drawer. A volunteer should never hunt. (Settings and the Stage display's message/clock
+   controls are the one deliberate exception: low-frequency, configure-once panels opened from a
+   toolbar icon, not something touched mid-service.)
 3. **Easy on the eyes for 90 minutes.** No pure black, no pure white, no saturated
    fills at panel scale. Colour is reserved for state, not decoration.
 4. **Roomy over dense.** Bigger targets and more breathing room beat fitting one more
@@ -117,22 +120,22 @@ Never below 9.5px, and only ever mono at that size. Body text never below 12.5px
 ## 5. Structure
 
 ```
-Title bar      app · service name · saved · theme toggle · ON AIR chip · window controls
-Tab row        Home  Live  Songs  Bible  Media  Backgrounds  Slides  Themes  Stage  Settings
-Screen         (varies — see below)
+Toolbar        app · service name · saved | New  Open▾  Web  Remote | Black Clear Logo | Stage ⚙ theme | ON AIR
+Screen         Live — the only screen; always on
 Status bar     live item · state · output resolution · keyboard hints
 ```
 
-The tab row is the only navigation. The active tab is `--panel2` fill with a
-`--accent` border; the rest are transparent with `--ink2` labels.
+The old title bar and tab row are merged into one toolbar (EasyWorship-style): service identity
+and file-level actions on the left, on-air actions and low-frequency panel launchers on the right.
+There is only ever one screen — the operator (Live) screen below — so there is no tab-switch
+chrome to manage.
 
 ### Live (the operator screen)
 
-Three columns: **Library** (306px) · **Preview | Live** (fluid, split evenly) ·
-**Service** (338px).
+Two rows, stacked: the **Service / Preview / Live** columns on top, and the **Library** panel
+underneath.
 
-Each of Preview and Live is the same vertical stack, which is what makes the pairing
-readable:
+Top row — three columns: **Service** (338px) · **Preview | Live** (fluid, split evenly):
 
 ```
 header       pane name · slide count / live label · item title
@@ -142,31 +145,47 @@ monitor      16:9 output with song credits in the corner
 ```
 
 - Preview's action is **Send to Live →** (accent fill).
-- Live's actions are **Black / Clear / Logo** (toggle buttons, fill when active).
+- Live's on-air toggles — **Black / Clear / Logo** — live in the toolbar (global actions, not
+  pane-local, since they apply to the whole output regardless of which pane has focus).
 - The on-air row in the Live list is filled `--live` with white text, and auto-scrolls
   into view as slides advance.
 - Screen floors: `min-width: 1420px`, `min-height: 780px`. Below that the screen area
   scrolls — panels never compress.
 
-### Other screens
+Bottom row — the **Library panel** (344px tall), EasyWorship-style: one row of tabs
+(**Songs · Scripture · Media · Slides · Themes**) that swap the content shown in the same panel —
+never a separate full screen. Each tab is both the quick-add browser used mid-service and the
+place to manage that content ahead of it:
 
-- **Home** — greeting, one large Continue card, four action cards, recent schedules table.
-- **Songs** — sections list · title + lyric textarea + live slide split · details and arrangement.
-- **Bible** — translation and book · chapter grid · verse list with Add / Go live.
-- **Media** — filter pills, 16:9 thumbnail grid, selected-item panel with playback toggles.
-- **Backgrounds** — same thumbnail-grid layout as Media, but clicking a tile applies it live
-  immediately as an independent layer underneath whatever song/scripture/lower-third is on air —
-  it is never a schedule item and needs no Theme built first. Persists across the whole service
-  until cleared or replaced. Right panel always shows the real "what the room sees" monitor
-  (Principle 5) plus a Clear background action.
-- **Slides** — imported PowerPoint library: 16:9 thumbnail grid (real rendered first slides, not
-  icons), selected-item panel with page-by-page navigation through that presentation.
-- **Themes** — theme list · large 16:9 preview · font, size, alignment, effects.
-- **Stage** — single large stage-display mock: clock, timer, current lyric, NEXT. The timer's
-  "Show on Program" toggle broadcasts it as the real on-air content (same mechanism as the
-  pre-service loop taking over Program) — an audience-facing pre-service countdown, not just an
-  operator-side clock. Any manual live action drops the broadcast automatically.
-- **Settings** — category list · labelled toggle rows with one line of plain-English help.
+- **Songs** — list with favorite/delete/import; clicking a row (or **+ New song**) opens the Song
+  editor modal: title, author, theme, and per-section lyrics (+ optional second language).
+- **Scripture** — a translation picker plus **Search**/**Browse** modes: keyword search, or a
+  compact book → chapter → verse browser. Either way, click **+** to add a verse to the service.
+- **Media** — 16:9 thumbnail tiles. Click a tile to add it to the service; the **BG** button
+  applies it live instead, immediately, as an independent layer underneath whatever song/
+  scripture/lower-third is on air — it is never a schedule item and needs no Theme built first.
+  Persists across the whole service until cleared or replaced (click **BG** again, or apply a
+  different one). The Preview/Live monitors (Principle 5) always reflect it.
+- **Slides** — imported PowerPoint library as 16:9 thumbnail tiles (real rendered first slides,
+  not icons); click to add the whole presentation to the service — page-by-page navigation then
+  happens the same way any other multi-slide item does, via the Preview/Live transport.
+- **Themes** — flat list; click a row (or **+ New theme**) opens the Theme editor modal: large
+  16:9 preview alongside font, size, color, alignment, effects, and background controls.
+
+### Toolbar-launched panels
+
+Two screens are low-frequency enough that they don't need a permanent tab — they open as a modal
+from a toolbar icon instead, and keep their existing internal layout:
+
+- **Stage** (confidence-monitor icon) — stage-display mock: clock, timer, current lyric, NEXT,
+  plus the stage message field and clock toggle. The timer's "Show on Program" toggle broadcasts
+  it as the real on-air content (same mechanism as the pre-service loop taking over Program) — an
+  audience-facing pre-service countdown, not just an operator-side clock. Any manual live action
+  drops the broadcast automatically.
+- **Settings** (gear icon) — category list · labelled toggle rows with one line of plain-English
+  help, covering Outputs, Remote Control, Appearance, and Stream. The toolbar's own **Remote**
+  button opens this same modal pre-focused on Remote Control, since that one gets used every
+  service (sharing the QR code) rather than configured once.
 
 ---
 

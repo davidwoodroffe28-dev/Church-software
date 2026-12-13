@@ -32,14 +32,9 @@ export function LiveScreen() {
   const toggleBlack = useStore((s) => s.toggleBlack);
   const undoSchedule = useStore((s) => s.undoSchedule);
   const redoSchedule = useStore((s) => s.redoSchedule);
-  const logoActive = useStore((s) => s.logoActive);
-  const toggleLogo = useStore((s) => s.toggleLogo);
-  const logoMediaId = useStore((s) => s.library?.logoMediaId ?? null);
 
   const previewItem = playlist?.items.find((i) => i.id === selection.itemId) ?? null;
   const liveItem = playlist?.items.find((i) => i.id === liveItemId) ?? null;
-  const isBlack = !liveTextVisible && !liveBackgroundVisible;
-  const isTextCleared = !liveTextVisible;
 
   // DESIGN-SPEC.md §6: ← → advance live, ↑ ↓ step preview, Space send to live, B black, Esc clear,
   // / focus search — suppressed while typing or while a button/link already has focus.
@@ -128,28 +123,7 @@ export function LiveScreen() {
               </button>
             ) : undefined
           }
-          actions={
-            <>
-              <button className={'toggle-btn' + (isBlack ? ' toggle-btn-active' : '')} onClick={toggleBlack} disabled={!liveItemId}>
-                Black
-              </button>
-              <button
-                className={'toggle-btn' + (isTextCleared ? ' toggle-btn-active' : '')}
-                onClick={() => (liveTextVisible ? clearText() : restoreText())}
-                disabled={!liveItemId}
-              >
-                Clear
-              </button>
-              <button
-                className={'toggle-btn' + (logoActive ? ' toggle-btn-active' : '')}
-                onClick={toggleLogo}
-                disabled={!logoMediaId}
-                title={logoMediaId ? 'Show/hide the logo full-screen on Program, over whatever is live' : 'Set a logo image first — Settings → Appearance'}
-              >
-                Logo
-              </button>
-            </>
-          }
+          actions={null}
         />
       </div>
 

@@ -160,37 +160,106 @@ label {
   min-height: 0;
   display: flex;
 }
-/* Chrome transition (DESIGN-SPEC.md §6): a quick crossfade when switching tabs. Each screen
-   component mounts fresh on tab change (App.tsx swaps them via conditional rendering), so this
-   fires once per tab switch — it never touches slide-to-slide content inside a screen. */
-.app-screen > * {
-  animation: screen-fade-in 160ms ease;
-}
-@keyframes screen-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 
-/* ---------- title bar ---------- */
+/* ---------- toolbar (merges the old title bar + tab row into one EasyWorship-style bar) ---------- */
 
-.title-bar {
+.toolbar {
   height: 44px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--sp-4);
   padding: 0 var(--sp-4);
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+  position: relative;
 }
-.title-bar-left {
+.toolbar-left, .toolbar-right {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
+}
+.toolbar-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 8px 0;
+  background: var(--line);
+  flex-shrink: 0;
+}
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.toolbar-btn-icon {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.toolbar-btn-active {
+  background-color: var(--live);
+  background-image: var(--control-highlight-strong);
+  border-color: var(--live);
+  color: #ffffff;
+}
+.toolbar-btn-active:hover:not(:disabled) {
+  background-color: var(--live);
+  filter: brightness(1.05);
+}
+.toolbar-popover-anchor {
+  position: relative;
+}
+.toolbar-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 280px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-raised);
+  z-index: 60;
+  padding: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.toolbar-dropdown-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control);
+}
+.toolbar-dropdown-row:hover {
+  background: var(--hover);
+}
+.toolbar-dropdown-name {
+  font-size: 13px;
+  color: var(--ink);
+}
+.toolbar-dropdown-meta {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink3);
+}
+.toolbar-click-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
 }
 .title-bar-app {
   font-size: 13.5px;
@@ -209,11 +278,6 @@ label {
   gap: 5px;
   font-size: 11.5px;
   color: var(--ink3);
-}
-.title-bar-right {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
 }
 .on-air-chip {
   font-family: var(--font-mono);
@@ -238,51 +302,6 @@ label {
 .theme-toggle:hover {
   background: var(--hover);
   color: var(--ink);
-}
-
-/* ---------- tab row ---------- */
-
-.tab-row {
-  height: 44px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 var(--sp-4);
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-.nav-tab {
-  position: relative;
-  background-color: transparent;
-  background-image: none;
-  border: 1px solid transparent;
-  color: var(--ink2);
-  font-size: 13px;
-  padding: 8px 14px;
-  border-radius: var(--radius-control);
-  box-shadow: none;
-}
-.nav-tab:hover:not(.active) {
-  background-color: var(--hover);
-}
-.nav-tab.active {
-  background-color: var(--panel2);
-  background-image: var(--control-highlight);
-  border-color: var(--accent);
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: var(--glow-accent);
-}
-.nav-tab.active::after {
-  content: '';
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
 }
 
 /* ---------- status bar ---------- */
@@ -415,7 +434,10 @@ label {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  height: 300px;
+  /* Merging the old title bar + tab row into one toolbar freed 44px of vertical space app-wide —
+     spent here rather than on the Preview/Live monitors, since the 5-tab Library panel (Songs,
+     Scripture, Media, Slides, Themes) now carries more per-tab content than the old 4-tab version. */
+  height: 344px;
   flex-shrink: 0;
 }
 .library-header {
@@ -853,6 +875,21 @@ label {
   overflow-y: auto;
   box-shadow: var(--shadow-raised);
 }
+/* Settings, Stage, and the Theme editor carry a multi-column layout (their own grid, or a
+   preview + props split) that needs more room than the default modal width. */
+.modal-wide {
+  width: 920px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.modal-wide h2 {
+  padding: var(--sp-6) var(--sp-6) 0;
+}
+.modal-wide .settings-screen,
+.modal-wide .stage-screen {
+  min-height: 520px;
+}
 .modal h2 {
   margin-top: 0;
   font-size: 16px;
@@ -876,6 +913,11 @@ label {
   grid-template-columns: 120px 1fr auto;
   gap: 6px;
   align-items: start;
+}
+.section-row-texts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 .section-actions {
   display: flex;
@@ -1543,6 +1585,14 @@ label {
   white-space: nowrap;
   padding: 0 2px;
 }
+.media-tile-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.media-tile-row .media-tile-label {
+  flex: 1;
+}
 
 .media-detail-column {
   border-left: 1px solid var(--line);
@@ -1637,6 +1687,28 @@ label {
   gap: var(--sp-3);
   min-height: 0;
   overflow-y: auto;
+}
+
+/* ---------- Theme editor modal (Library panel's Themes tab) ---------- */
+
+.themes-editor-body {
+  display: flex;
+  min-height: 460px;
+  max-height: 70vh;
+}
+.themes-editor-body .themes-preview-column {
+  flex: 1;
+  justify-content: center;
+}
+.themes-editor-body .themes-props-column {
+  width: 300px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--line);
+}
+.modal-wide .modal-actions {
+  padding: var(--sp-4) var(--sp-6);
+  margin-top: 0;
+  border-top: 1px solid var(--line);
 }
 
 .align-toggle {

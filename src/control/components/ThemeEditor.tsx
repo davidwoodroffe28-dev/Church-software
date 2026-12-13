@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Template } from '@shared/types';
-import { useStore, newTemplate } from '../store';
+import { useStore } from '../store';
 import { SlideView } from '../../shared-ui/SlideView';
 import { Toggle } from './Toggle';
 
@@ -9,82 +9,32 @@ const FONT_CHOICES = ['Georgia, serif', "'IBM Plex Sans', sans-serif", "'Source 
 const SAMPLE_TEXT = 'Amazing grace, how sweet the sound\nthat saved a wretch like me;';
 const SAMPLE_SECONDARY_TEXT = 'Sublime gracia, cuán dulce el sonido\nque a un desdichado salvó;';
 
-export function ThemesScreen() {
+interface Props {
+  theme: Template;
+  onSave: (t: Template) => void;
+  onCancel: () => void;
+}
+
+/** Full theme/template editor — font, size, color, alignment, effects, background — opened as a
+ *  modal from the Library panel's Themes tab (same pattern as SongEditor for songs). */
+export function ThemeEditor({ theme, onSave, onCancel }: Props) {
   const library = useStore((s) => s.library);
-  const upsertTemplate = useStore((s) => s.upsertTemplate);
-  const deleteTemplate = useStore((s) => s.deleteTemplate);
-
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Template | null>(null);
-  const [dirty, setDirty] = useState(false);
-
-  useEffect(() => {
-    if (!library || selectedId) return;
-    if (library.templates[0]) {
-      setSelectedId(library.templates[0].id);
-      setDraft(structuredClone(library.templates[0]));
-    }
-  }, [library, selectedId]);
+  const [draft, setDraft] = useState<Template>(structuredClone(theme));
 
   if (!library) return null;
 
-  function select(t: Template) {
-    setSelectedId(t.id);
-    setDraft(structuredClone(t));
-    setDirty(false);
-  }
-
-  function createTheme() {
-    const t = newTemplate(`Theme ${library!.templates.length + 1}`);
-    upsertTemplate(t);
-    select(t);
-  }
-
   function update(patch: Partial<Template>) {
-    setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
-    setDirty(true);
+    setDraft((prev) => ({ ...prev, ...patch }));
   }
 
-  function save() {
-    if (!draft) return;
-    upsertTemplate(draft);
-    setDirty(false);
-  }
-
-  const mediaForBackground = draft
-    ? library.media.filter((m) => (draft.background.type === 'video' ? m.type === 'video' : m.type === 'image'))
-    : [];
+  const mediaForBackground = library.media.filter((m) => (draft.background.type === 'video' ? m.type === 'video' : m.type === 'image'));
 
   return (
-    <div className="themes-screen">
-      <div className="themes-list-column">
-        <div className="column-header">
-          <span className="mono column-title">THEMES</span>
-          <button onClick={createTheme}>+ New</button>
-        </div>
-        <div className="themes-list">
-          {library.templates.map((t) => (
-            <div key={t.id} className={'library-row' + (t.id === selectedId ? ' songs-row-active' : '')} onClick={() => select(t)}>
-              <span className="type-stripe" style={{ background: t.background.type === 'color' ? t.background.value : 'var(--type-slides)' }} />
-              <div className="library-row-body">
-                <div className="library-row-title">{t.name}</div>
-                <div className="mono library-row-meta">{t.lowerThird ? 'LOWER THIRD' : t.textAlign.toUpperCase()}</div>
-              </div>
-              <button className="row-icon-btn" onClick={(e) => { e.stopPropagation(); deleteTemplate(t.id); if (t.id === selectedId) { setSelectedId(null); setDraft(null); } }} title="Delete">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {draft ? (
-        <>
+    <div className="modal-backdrop" onClick={onCancel}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+        <h2>Edit theme</h2>
+        <div className="themes-editor-body">
           <div className="themes-preview-column">
-            <div className="column-header">
-              <span className="mono column-title">PREVIEW</span>
-              <button className="primary" onClick={save} disabled={!dirty}>{dirty ? 'Save' : 'Saved'}</button>
-            </div>
             <div className="slide-monitor themes-monitor">
               <SlideView
                 slide={{ kind: 'song', text: SAMPLE_TEXT, secondaryText: SAMPLE_SECONDARY_TEXT, background: draft.background, template: draft }}
@@ -166,12 +116,13 @@ export function ThemesScreen() {
               </label>
             )}
           </div>
-        </>
-      ) : (
-        <div className="themes-preview-column">
-          <div className="empty-hint">Create a theme to get started.</div>
         </div>
-      )}
+
+        <div className="modal-actions">
+          <button onClick={onCancel}>Cancel</button>
+          <button className="primary" onClick={() => onSave(draft)}>Save</button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -24,8 +24,6 @@ interface Selection {
 
 type Theme = 'dark' | 'light';
 
-export type ScreenTab = 'home' | 'live' | 'songs' | 'bible' | 'media' | 'backgrounds' | 'slides' | 'themes' | 'stage' | 'settings';
-
 interface AppState {
   loading: boolean;
   library: LibraryData | null;
@@ -39,7 +37,6 @@ interface AppState {
   liveBackgroundVisible: boolean;
   outputStatuses: OutputStatus[];
   theme: Theme;
-  activeScreen: ScreenTab;
   remoteStatus: RemoteStatus;
   remoteBusy: boolean;
   scheduleUndoStack: PlaylistItem[][];
@@ -56,7 +53,6 @@ interface AppState {
 
   load: () => Promise<void>;
   toggleTheme: () => void;
-  setActiveScreen: (screen: ScreenTab) => void;
   setActivePlaylistId: (id: string) => void;
   createPlaylist: (name: string) => Promise<void>;
 
@@ -315,7 +311,6 @@ export const useStore = create<AppState>((set, get) => ({
   liveBackgroundVisible: true,
   outputStatuses: [],
   theme: loadStoredTheme(),
-  activeScreen: 'home',
   remoteStatus: { running: false, url: null, qrDataUrl: null },
   remoteBusy: false,
   scheduleUndoStack: [],
@@ -325,8 +320,6 @@ export const useStore = create<AppState>((set, get) => ({
   backgroundOverride: null,
   logoActive: false,
   streamPreviewOpen: false,
-
-  setActiveScreen: (screen) => set({ activeScreen: screen }),
 
   setActivePlaylistId: (id) =>
     set({ activePlaylistId: id, selection: { itemId: null, subIndex: 0 }, scheduleUndoStack: [], scheduleRedoStack: [] }),
