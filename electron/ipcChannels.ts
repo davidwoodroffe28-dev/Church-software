@@ -10,6 +10,14 @@ export const Channels = {
   SaveOutputConfigs: 'library:saveOutputConfigs',
   SaveLogoMediaId: 'library:saveLogoMediaId',
   SaveStreamPreviewSource: 'library:saveStreamPreviewSource',
+  ExportLibrary: 'library:export',
+  ImportLibrary: 'library:import',
+
+  // App info / auto-update (see electron/autoUpdate.ts)
+  GetAppVersion: 'app:getVersion',
+  CheckForUpdates: 'app:checkForUpdates',
+  // main -> control window, pushed on every electron-updater event
+  UpdateStatus: 'app:updateStatus',
 
   // File dialogs
   PickMediaFiles: 'dialog:pickMediaFiles',

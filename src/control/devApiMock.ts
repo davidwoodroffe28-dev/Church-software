@@ -128,6 +128,15 @@ export function installDevApiMock() {
       saveLogoMediaId: async () => true,
       saveStreamPreviewSource: async () => true,
     },
+    backup: {
+      export: async () => ({ ok: false, error: 'Backup export is not available in the browser preview.' }),
+      import: async () => ({ ok: false, error: 'Backup import is not available in the browser preview.' }),
+    },
+    app: {
+      getVersion: async () => '0.0.0-dev',
+      checkForUpdates: async () => ({ state: 'error', message: 'Updates are not available in the browser preview.' }),
+      onUpdateStatus: () => () => {},
+    },
     dialogs: {
       pickMediaFiles: async () => ({ items: [], warnings: [] }),
     },

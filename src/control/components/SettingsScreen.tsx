@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { OutputConfig } from '@shared/types';
-import type { DisplayInfo } from '@shared/api';
+import type { DisplayInfo, UpdateStatus } from '@shared/api';
 import { useStore } from '../store';
 import { toYouTubeEmbedSrc } from '../youtubeEmbed';
 import { Toggle } from './Toggle';
 
-type Category = 'outputs' | 'appearance' | 'remote' | 'stream';
+type Category = 'outputs' | 'appearance' | 'remote' | 'stream' | 'backup' | 'about';
 
 const ROLE_HELP: Record<OutputConfig['role'], string> = {
   program: 'The main audience/projector feed — background plus text, or full-frame media and slides.',
@@ -35,6 +35,12 @@ export function SettingsScreen({ initialCategory = 'outputs' }: { initialCategor
         <button className={'settings-category' + (category === 'stream' ? ' settings-category-active' : '')} onClick={() => setCategory('stream')}>
           Stream
         </button>
+        <button className={'settings-category' + (category === 'backup' ? ' settings-category-active' : '')} onClick={() => setCategory('backup')}>
+          Backup
+        </button>
+        <button className={'settings-category' + (category === 'about' ? ' settings-category-active' : '')} onClick={() => setCategory('about')}>
+          About
+        </button>
       </div>
 
       <div className="settings-content-column">
@@ -44,6 +50,10 @@ export function SettingsScreen({ initialCategory = 'outputs' }: { initialCategor
           <RemoteSettingsPanel />
         ) : category === 'stream' ? (
           <StreamSettingsPanel />
+        ) : category === 'backup' ? (
+          <BackupSettingsPanel />
+        ) : category === 'about' ? (
+          <AboutSettingsPanel />
         ) : (
           <AppearanceSettingsPanel />
         )}
@@ -186,6 +196,163 @@ function AppearanceSettingsPanel() {
           </select>
         </div>
       </div>
+    </div>
+  );
+}
+
+function BackupSettingsPanel() {
+  const exportLibraryBackup = useStore((s) => s.exportLibraryBackup);
+  const importLibraryBackup = useStore((s) => s.importLibraryBackup);
+  const [busy, setBusy] = useState<'export' | 'import' | null>(null);
+  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  async function handleExport() {
+    setBusy('export');
+    setStatus(null);
+    try {
+      const result = await exportLibraryBackup();
+      if (result.ok && result.path) {
+        setStatus({
+          kind: 'ok',
+          text:
+            `Saved to ${result.path}.` +
+            (result.warnings?.length ? ` (${result.warnings.length} file${result.warnings.length === 1 ? '' : 's'} skipped — see details below.)` : ''),
+        });
+      } else if (result.error) {
+        setStatus({ kind: 'error', text: result.error });
+      }
+      // ok: false with no error means the save dialog was canceled — say nothing.
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleImport() {
+    const confirmed = window.confirm(
+      'Importing a backup replaces your ENTIRE current library — songs, media, playlists, themes, and ' +
+        'presentations — with what is in that file. This cannot be undone. Continue?'
+    );
+    if (!confirmed) return;
+    setBusy('import');
+    setStatus(null);
+    try {
+      const result = await importLibraryBackup();
+      if (result.ok) {
+        setStatus({
+          kind: 'ok',
+          text:
+            'Library restored.' +
+            (result.warnings?.length ? ` (${result.warnings.length} file${result.warnings.length === 1 ? '' : 's'} skipped — see details below.)` : ''),
+        });
+      } else if (result.error) {
+        setStatus({ kind: 'error', text: result.error });
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="settings-panel">
+      <div className="screen-title">Backup</div>
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-text">
+            <div className="settings-row-label">Export library</div>
+            <div className="hint">
+              Saves everything — songs, media, playlists, themes, presentations, and output settings — plus copies
+              of every background image/video and converted PowerPoint file, into one file. Keep it on a USB stick
+              or somewhere other than this laptop in case this machine is lost, stolen, or its disk fails.
+            </div>
+          </div>
+        </div>
+        <div className="settings-row-controls">
+          <button className="toggle-btn" onClick={handleExport} disabled={busy !== null}>
+            {busy === 'export' ? 'Saving…' : 'Export library…'}
+          </button>
+        </div>
+      </div>
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-text">
+            <div className="settings-row-label">Import library</div>
+            <div className="hint">
+              Restores from a backup file created above. This replaces the current library entirely — export a
+              fresh backup first if you want a way back.
+            </div>
+          </div>
+        </div>
+        <div className="settings-row-controls">
+          <button className="toggle-btn" onClick={handleImport} disabled={busy !== null}>
+            {busy === 'import' ? 'Restoring…' : 'Import library…'}
+          </button>
+        </div>
+      </div>
+      {status && <div className={'hint' + (status.kind === 'error' ? ' stream-source-error' : '')}>{status.text}</div>}
+    </div>
+  );
+}
+
+function describeUpdateStatus(status: UpdateStatus): string {
+  switch (status.state) {
+    case 'idle':
+      return '';
+    case 'checking':
+      return 'Checking for updates…';
+    case 'available':
+      return `Update ${status.version} found — downloading…`;
+    case 'not-available':
+      return "You're on the latest version.";
+    case 'downloading':
+      return `Downloading update… ${status.percent}%`;
+    case 'downloaded':
+      return `Update ${status.version} downloaded — restart Sanctuary to install it.`;
+    case 'error':
+      return status.message;
+  }
+}
+
+function AboutSettingsPanel() {
+  const [version, setVersion] = useState<string | null>(null);
+  const [status, setStatus] = useState<UpdateStatus>({ state: 'idle' });
+  const [checking, setChecking] = useState(false);
+
+  useEffect(() => {
+    window.api.app.getVersion().then(setVersion);
+    return window.api.app.onUpdateStatus(setStatus);
+  }, []);
+
+  async function handleCheck() {
+    setChecking(true);
+    try {
+      setStatus(await window.api.app.checkForUpdates());
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <div className="settings-panel">
+      <div className="screen-title">About</div>
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-text">
+            <div className="settings-row-label">Sanctuary{version ? ` ${version}` : ''}</div>
+            <div className="hint">
+              Updates download automatically in the background and install the next time Sanctuary starts — no
+              need to find and run an installer yourself.
+            </div>
+          </div>
+        </div>
+        <div className="settings-row-controls">
+          <button className="toggle-btn" onClick={handleCheck} disabled={checking}>
+            {checking ? 'Checking…' : 'Check for updates'}
+          </button>
+        </div>
+      </div>
+      {status.state !== 'idle' && (
+        <div className={'hint' + (status.state === 'error' ? ' stream-source-error' : '')}>{describeUpdateStatus(status)}</div>
+      )}
     </div>
   );
 }

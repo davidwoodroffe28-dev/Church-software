@@ -84,6 +84,12 @@ interface AppState {
   correctPresentationSlideCount: (id: string, slideCount: number) => Promise<void>;
   deletePresentation: (id: string) => Promise<void>;
 
+  // Backup (Settings > Backup)
+  exportLibraryBackup: () => Promise<{ ok: boolean; path?: string; warnings?: string[]; error?: string }>;
+  /** Replaces the whole library with a backup's contents on success — caller must confirm with
+   *  the person first, since this is destructive. */
+  importLibraryBackup: () => Promise<{ ok: boolean; warnings?: string[]; error?: string }>;
+
   // Playlist
   activePlaylist: () => Playlist | null;
   addPlaylistItem: (item: Omit<PlaylistItem, 'id'>) => Promise<PlaylistItem>;
@@ -544,6 +550,28 @@ export const useStore = create<AppState>((set, get) => ({
     const presentations = library.presentations.filter((p) => p.id !== id);
     await window.api.library.savePresentations(presentations);
     set({ library: { ...library, presentations } });
+  },
+
+  exportLibraryBackup: async () => window.api.backup.export(),
+
+  importLibraryBackup: async () => {
+    const result = await window.api.backup.import();
+    if (result.ok) {
+      // The restored library may not contain the songs/playlists currently staged/live at all —
+      // clear the output and session selection state first so nothing keeps pointing at an id that
+      // no longer exists, then reload the same way a fresh launch does (re-fetches from the
+      // main-process store backup.ts already overwrote, and re-derives activePlaylistId/listeners).
+      await get().clearLive();
+      set({
+        selection: { itemId: null, subIndex: 0 },
+        backgroundOverride: null,
+        templateOverride: null,
+        scheduleUndoStack: [],
+        scheduleRedoStack: [],
+      });
+      await get().load();
+    }
+    return result;
   },
 
   activePlaylist: () => {

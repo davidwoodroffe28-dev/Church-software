@@ -59,6 +59,32 @@ export interface EasyWorshipImportResult {
   warning?: string;
 }
 
+export interface BackupExportResult {
+  ok: boolean;
+  path?: string;
+  warnings?: string[];
+  error?: string;
+}
+
+export interface BackupImportResult {
+  ok: boolean;
+  library?: LibraryData;
+  warnings?: string[];
+  error?: string;
+}
+
+/** Mirrors electron-updater's own event sequence (see electron/autoUpdate.ts) so the renderer can
+ *  show real progress without importing electron-updater's own types into the browser-targeted
+ *  renderer build. */
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'available'; version: string }
+  | { state: 'not-available' }
+  | { state: 'downloading'; percent: number }
+  | { state: 'downloaded'; version: string }
+  | { state: 'error'; message: string };
+
 export interface ControlApi {
   library: {
     get: () => Promise<LibraryData>;
@@ -70,6 +96,21 @@ export interface ControlApi {
     saveOutputConfigs: (configs: OutputConfig[]) => Promise<boolean>;
     saveLogoMediaId: (mediaId: string | null) => Promise<boolean>;
     saveStreamPreviewSource: (source: string | null) => Promise<boolean>;
+  };
+  backup: {
+    /** Opens a save dialog and writes the whole library (plus bundled copies of every local
+     *  media/PDF file it references) to a single .sanctuarybackup file. */
+    export: () => Promise<BackupExportResult>;
+    /** Opens an open-file dialog and, if confirmed, replaces the current library wholesale with
+     *  the backup's contents. Destructive — the caller must confirm with the person first. */
+    import: () => Promise<BackupImportResult>;
+  };
+  app: {
+    getVersion: () => Promise<string>;
+    /** Manually triggers an update check (a no-op outside a packaged build) — the same check also
+     *  runs automatically shortly after launch. */
+    checkForUpdates: () => Promise<UpdateStatus>;
+    onUpdateStatus: (cb: (status: UpdateStatus) => void) => () => void;
   };
   dialogs: {
     pickMediaFiles: () => Promise<{ items: MediaItem[]; warnings: string[] }>;

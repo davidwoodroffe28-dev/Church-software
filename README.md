@@ -29,7 +29,7 @@ npm start        # runs the built app
 Built with `electron-builder`:
 
 ```bash
-npm run dist:win     # -> release/*.exe (NSIS installer)
+npm run dist:win     # -> release/*.exe (NSIS installer), local build only
 npm run dist:mac     # -> release/*.dmg
 npm run dist:linux   # -> release/*.AppImage, *.deb
 ```
@@ -37,6 +37,19 @@ npm run dist:linux   # -> release/*.AppImage, *.deb
 `npm run dist` builds for whichever platform you're running it on. The Windows NSIS installer
 defaults to a per-user install (no admin rights required) — the common case for a volunteer-operated
 church booth machine.
+
+### Publishing an update
+
+```bash
+GH_TOKEN=ghp_xxx npm run release:win   # builds AND uploads the installer + update feed to GitHub Releases
+```
+
+`npm run release:win` is the same Windows build as `dist:win`, plus `--publish=always` — it uploads
+the installer and the `latest.yml` update manifest electron-builder generates to a GitHub Release on
+this repo (`build.publish` in `package.json`), using a token with `repo` scope
+(https://github.com/settings/tokens). Every already-installed copy checks that feed automatically
+(see **Auto-update** below) — this is the step that actually gets a fix out to a church running the
+app, as opposed to `dist:win`, which only builds a local installer.
 
 **Primary target platform: Windows.** This was developed and its automated checks run in a Linux
 sandbox with no Windows machine available, so nothing here has been run on actual Windows — treat a
@@ -128,6 +141,18 @@ per role).
   the booth laptop. Runs a small local HTTP+SSE server on the machine only; nothing goes over the
   internet, and a random per-session token gates every request.
 
+- **Library backup** — Settings → Backup exports the whole library (songs, media, playlists,
+  themes, presentations, output config) plus copies of every local background image/video and
+  converted PowerPoint file into a single `.sanctuarybackup` file, so the whole thing can live on a
+  USB stick or cloud-synced folder instead of only ever existing on the booth laptop. Import
+  restores from that file — this replaces the current library entirely, so it asks for confirmation
+  first and is meant for moving to a new machine or recovering from a lost one, not routine syncing.
+
+- **Auto-update** — a packaged install checks GitHub Releases for a newer version shortly after
+  launch, downloads it in the background, and prompts to restart once it's ready (or installs on
+  the next normal launch if "Later" is chosen). A manual "Check for updates" is also in Settings →
+  About. See **Publishing an update** above for how a new version actually gets published.
+
 - **Stream preview** — a floating panel (toggle from the bottom status bar once a source is set in
   Settings → Stream) embeds your actual public livestream, so whoever's running slides can confirm
   the lower thirds look right on the real feed without a second screen. Currently YouTube only (a
@@ -172,3 +197,12 @@ particular has its own attribution/usage terms) before distributing this app com
   Windows/Mac builds are unverified since no such machine was available here.
 - No live preview of an external video switcher's (e.g. ATEM) program feed inside the app yet — only
   the graphics/lower-thirds output is produced; camera mixing stays on the switcher.
+- Crash safety net: an uncaught exception in the main process, or a renderer/GPU crash on the
+  control or an output window, is logged to `crash.log` (next to the library database, in the OS
+  app-data directory) and the window is rebuilt automatically rather than taking the whole app
+  down. A React error boundary covers render errors in the control and output UIs the same way.
+  This reduces how badly a bug can disrupt a live service; it doesn't replace actually fixing bugs.
+- No automated tests yet beyond `npm run typecheck`. The riskiest code to regress silently is the
+  import/parsing paths (`electron/songImport.ts`, `electron/pptxNative.ts`,
+  `electron/easyworshipImport.ts`) and any file-path handling (see the Windows path note above) —
+  worth prioritizing test coverage there first if adding any.

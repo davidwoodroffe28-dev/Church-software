@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, dialog, screen } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Channels } from './ipcChannels';
@@ -6,6 +7,8 @@ import { getLibrary, store } from './store';
 import { importPresentation } from './presentations';
 import { importSongFile, importSongsFromFolder } from './songImport';
 import { importEasyWorshipDatabase } from './easyworshipImport';
+import { exportLibrary, importLibrary } from './backup';
+import { initAutoUpdater, checkForUpdates } from './autoUpdate';
 import { TRANSLATIONS, getBooks, getChapterCount, getChapterVerses, searchVerses } from './bible';
 import { startRemoteServer, stopRemoteServer, getRemoteStatusWithQr, updateRemoteState, updateRemoteQueue, type RemoteActionType } from './remoteServer';
 import { startStreamEmbedServer } from './streamEmbedServer';
@@ -25,6 +28,45 @@ const appIconPath = path.join(
   'build-assets',
   process.platform === 'win32' ? 'icon.ico' : 'icon.png'
 );
+
+// A plain text file next to the library database — not electron-store, since that's for structured
+// data this app reads back; this is append-only diagnostics for whoever ends up debugging a report
+// of "it crashed during the service". Logged to, not surfaced in the UI, on purpose: a volunteer
+// mid-service needs "keep going", not a stack trace.
+const crashLogPath = path.join(app.getPath('userData'), 'crash.log');
+
+function logFatal(label: string, err: unknown) {
+  const detail = err instanceof Error ? (err.stack ?? err.message) : String(err);
+  const line = `[${new Date().toISOString()}] ${label}: ${detail}\n`;
+  console.error(line);
+  try {
+    fs.appendFileSync(crashLogPath, line);
+  } catch {
+    // Logging failed too (e.g. disk full) — nothing more can be safely done here.
+  }
+}
+
+// Node's default behaviour for an uncaught exception is to crash the whole process — the worst
+// possible outcome for software driving a live output mid-service, when the alternative (a bug
+// that corrupted only one part of the UI) is very likely recoverable. Attaching a listener here
+// suppresses that default and keeps the app running; electron-store writes happen independently of
+// whatever threw, so the saved library isn't at risk from this. The dialog is deliberately
+// non-blocking-feeling but still synchronous (Electron's dialog.showErrorBox is simple/blocking by
+// design) — acceptable for a rare-path error, not something that fires during normal operation.
+process.on('uncaughtException', (err) => {
+  logFatal('uncaughtException', err);
+  dialog.showErrorBox(
+    'Sanctuary — unexpected error',
+    'Something went wrong and was logged, but the app is still running.\n\n' +
+      'Your library and service data are saved separately and were not affected.\n\n' +
+      `Details: ${err instanceof Error ? err.message : String(err)}\n\nLog file: ${crashLogPath}`
+  );
+});
+process.on('unhandledRejection', (reason) => {
+  // Rejections are logged only, not dialog'd — these are far more commonly a benign "a fetch/IPC
+  // call failed" than a crash-grade problem, and a dialog on every one would be constant noise.
+  logFatal('unhandledRejection', reason);
+});
 
 let controlWindow: BrowserWindow | null = null;
 const outputWindows = new Map<string, BrowserWindow>();
@@ -87,6 +129,22 @@ function createControlWindow() {
   }
   controlWindow.on('closed', () => {
     controlWindow = null;
+  });
+  // A GPU/renderer-process crash (OOM, driver fault, etc.) leaves the window alive but blank and
+  // unresponsive — unlike a JS exception (caught by the ErrorBoundary in React), nothing in the
+  // page itself can recover from this. Rebuilding the window is the only way back, and it's worth
+  // doing automatically: the control window going dark mid-service with no recovery is exactly the
+  // failure this whole crash-handling pass exists to avoid.
+  controlWindow.webContents.on('render-process-gone', (_e, details) => {
+    logFatal('control window render-process-gone', details.reason);
+    if (controlWindow && !controlWindow.isDestroyed()) controlWindow.destroy();
+    controlWindow = null;
+    dialog.showErrorBox(
+      'Sanctuary — control window restarting',
+      `The control window stopped responding (${details.reason}) and is restarting now. ` +
+        'Your library and service data are saved separately and were not lost.'
+    );
+    createControlWindow();
   });
 }
 
@@ -210,6 +268,20 @@ function createOutputWindow(config: OutputConfig, target: Electron.Display | 'wi
     win.webContents.send(Channels.ProgramStateUpdate, lastProgramState);
     notifyOutputStatus();
   });
+  // Same reasoning as the control window's handler above — a GPU/renderer crash on an output
+  // window leaves a blank/frozen projector or stream feed with nothing able to recover it from
+  // inside the page. Destroying and letting the next syncOutputWindows() pass recreate it on the
+  // same target is the only real fix, and is exactly what already happens for a manually closed
+  // window, so no new code path is needed beyond triggering that pass.
+  win.webContents.on('render-process-gone', (_e, details) => {
+    logFatal(`output window ${config.id} (${config.name}) render-process-gone`, details.reason);
+    if (outputWindows.get(config.id) === win) {
+      if (!win.isDestroyed()) win.destroy();
+      outputWindows.delete(config.id);
+      outputWindowTargets.delete(config.id);
+      syncOutputWindows();
+    }
+  });
 
   outputWindows.set(config.id, win);
   outputWindowTargets.set(config.id, windowTargetKey(config, target));
@@ -274,6 +346,7 @@ app.whenReady().then(() => {
   createControlWindow();
   syncOutputWindows();
   startStreamEmbedServer();
+  initAutoUpdater(() => controlWindow);
 
   // Projector/monitor plugged or unplugged — re-run the same reconciliation Settings → Outputs
   // triggers, so program/stage outputs auto-claim a newly connected display (or let go of one
@@ -334,6 +407,47 @@ ipcMain.handle(Channels.SaveStreamPreviewSource, (_e, source: string | null) => 
   store.set('streamPreviewSource', source);
   return true;
 });
+
+ipcMain.handle(Channels.ExportLibrary, async () => {
+  if (!controlWindow) return { ok: false, error: 'No control window' };
+  const result = await dialog.showSaveDialog(controlWindow, {
+    title: 'Export library backup',
+    defaultPath: `sanctuary-backup-${new Date().toISOString().slice(0, 10)}.sanctuarybackup`,
+    filters: [{ name: 'Sanctuary backup', extensions: ['sanctuarybackup'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false };
+  try {
+    const { warnings } = await exportLibrary(result.filePath, getLibrary());
+    return { ok: true, path: result.filePath, warnings };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+ipcMain.handle(Channels.ImportLibrary, async () => {
+  if (!controlWindow) return { ok: false, error: 'No control window' };
+  const result = await dialog.showOpenDialog(controlWindow, {
+    title: 'Import library backup',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Sanctuary backup', extensions: ['sanctuarybackup'] },
+      { name: 'All files', extensions: ['*'] },
+    ],
+  });
+  if (result.canceled || !result.filePaths.length) return { ok: false };
+  const { library, warnings, error } = await importLibrary(result.filePaths[0]);
+  if (error || !library) return { ok: false, error };
+  store.store = library;
+  // The restored outputConfigs may differ from what's currently running (different roles/displays
+  // enabled) — reconcile output windows against the newly-stored config immediately rather than
+  // waiting for the next unrelated change to trigger it.
+  syncOutputWindows();
+  return { ok: true, library, warnings };
+});
+
+ipcMain.handle(Channels.GetAppVersion, () => app.getVersion());
+
+ipcMain.handle(Channels.CheckForUpdates, () => checkForUpdates());
 
 ipcMain.handle(Channels.PickMediaFiles, async () => {
   if (!controlWindow) return { items: [], warnings: [] };

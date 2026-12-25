@@ -14,6 +14,19 @@ const api: ControlApi = {
     saveLogoMediaId: (mediaId) => ipcRenderer.invoke(Channels.SaveLogoMediaId, mediaId),
     saveStreamPreviewSource: (source) => ipcRenderer.invoke(Channels.SaveStreamPreviewSource, source),
   },
+  backup: {
+    export: () => ipcRenderer.invoke(Channels.ExportLibrary),
+    import: () => ipcRenderer.invoke(Channels.ImportLibrary),
+  },
+  app: {
+    getVersion: () => ipcRenderer.invoke(Channels.GetAppVersion),
+    checkForUpdates: () => ipcRenderer.invoke(Channels.CheckForUpdates),
+    onUpdateStatus: (cb) => {
+      const listener = (_e: unknown, status: Parameters<typeof cb>[0]) => cb(status);
+      ipcRenderer.on(Channels.UpdateStatus, listener);
+      return () => ipcRenderer.removeListener(Channels.UpdateStatus, listener);
+    },
+  },
   dialogs: {
     pickMediaFiles: () => ipcRenderer.invoke(Channels.PickMediaFiles),
   },
