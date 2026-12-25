@@ -9,3 +9,8 @@ release/
 # that don't allow redistribution, unlike the public-domain Bible translations under resources/.
 *.7z
 Song database*
+
+# Local-only scratch files, not part of the source tree.
+Capture.PNG
+Church presentation software UI.zip
+_ui-ref/
